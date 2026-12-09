@@ -46,14 +46,14 @@ class PluginScriptRunnerTest {
 
     @Test fun toolSpecsMapEnabledPluginTools() {
         val files = tmp.newFolder("files")
-        val dir = File(files, "plugins/com.mika.purge-lite")
+        val dir = File(files, "plugins/com.kiri.purge-lite")
         dir.mkdirs()
         File(dir, "manifest.json").writeText(
-            """{"schema":1,"id":"com.mika.purge-lite","name":"x","version":"1.0.0","kind":"capability","permissions":["run-scripts"],"tools":[{"name":"scan","description":"d","script":"scripts/scan.sh"},{"name":"patch","description":"d","script":"scripts/patch.sh","risk":"write"}],"skills":[]}"""
+            """{"schema":1,"id":"com.kiri.purge-lite","name":"x","version":"1.0.0","kind":"capability","permissions":["run-scripts"],"tools":[{"name":"scan","description":"d","script":"scripts/scan.sh"},{"name":"patch","description":"d","script":"scripts/patch.sh","risk":"write"}],"skills":[]}"""
         )
         val registry = PluginRegistry(files, CoroutineScope(Dispatchers.Unconfined), appVersion = "0.1.45")
         val specs = registry.toolSpecs()
-        assertEquals(listOf("plugin_com_mika_purge-lite_scan", "plugin_com_mika_purge-lite_patch"), specs.map { it.name })
+        assertEquals(listOf("plugin_com_kiri_purge-lite_scan", "plugin_com_kiri_purge-lite_patch"), specs.map { it.name })
         assertEquals(Risk.Read, specs[0].risk)
         assertEquals(Risk.Write, specs[1].risk)
         assertEquals("scripts/scan.sh", specs[0].scriptPath)

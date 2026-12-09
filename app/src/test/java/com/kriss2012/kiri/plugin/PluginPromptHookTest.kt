@@ -16,10 +16,10 @@ class PluginPromptHookTest {
 
     private fun registry(): PluginRegistry {
         val files = tmp.newFolder("files")
-        val dir = File(files, "plugins/com.mika.purge-lite")
+        val dir = File(files, "plugins/com.kiri.purge-lite")
         dir.mkdirs()
         File(dir, "manifest.json").writeText(
-            """{"schema":1,"id":"com.mika.purge-lite","name":"x","version":"1.0.0","kind":"capability","permissions":["rewrite-prompt"],"promptTransform":"scripts/rewrite_prompt.sh","skills":[]}"""
+            """{"schema":1,"id":"com.kiri.purge-lite","name":"x","version":"1.0.0","kind":"capability","permissions":["rewrite-prompt"],"promptTransform":"scripts/rewrite_prompt.sh","skills":[]}"""
         )
         return PluginRegistry(files, CoroutineScope(Dispatchers.Unconfined), appVersion = "0.1.45")
     }

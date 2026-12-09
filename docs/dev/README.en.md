@@ -38,7 +38,7 @@ Apart from the knowledge format, the developer docs are in Chinese for now.
 | [chatgpt-signin-check.md](chatgpt-signin-check.md) | Walking through "Sign in with ChatGPT" on a computer with the app's own code, before trying it on a phone |
 | [personal-agent.md](personal-agent.md) | A long-lived personal main conversation, delegating separate tasks and bringing results back |
 | [remote-mcp.md](remote-mcp.md) | Self-hosted remote CLI / MCP: deployment, phone authentication and disconnect semantics; [English deployment guide](../../companions/relay/README.md) |
-| [teach-mika.md](teach-mika.md) | How a demonstration becomes a skill draft waiting for review |
+| [teach-kiri.md](teach-kiri.md) | How a demonstration becomes a skill draft waiting for review |
 | [anywhere.md](anywhere.md) | Phone-side endpoints for the read-only web console: contract for conversations and running tasks, safety boundaries, known limits and checks; gateway side: [CONSOLE.md](../../companions/relay/CONSOLE.md) |
 | [assistant.md](assistant.md) | Default digital assistant: invoking with a long press of the power button, the screen the system hands over, and how it shares sending and speech recognition with the capsule |
 | [capsule-controls.md](capsule-controls.md) | Floating capsule: edge half-circle, Quick Settings tile, auto-hide in full screen, arc launcher and resizing the chat's mini screen |
