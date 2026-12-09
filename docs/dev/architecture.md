@@ -2,7 +2,7 @@
 
 这份文档按代码现状描述 Mika 的整体结构,方便找代码。还没做的、做了一半的写在 [`roadmap.md`](roadmap.md)。
 
-路径缩写:`core/…` = `core/src/main/kotlin/com/wangzan101/mika/core/`,`app/…` = `app/src/main/java/com/wangzan101/mika/`。
+路径缩写:`core/…` = `core/src/main/kotlin/com/kriss2012/kiri/core/`,`app/…` = `app/src/main/java/com/kriss2012/kiri/`。
 
 ## 1. 模块与分层
 
@@ -505,7 +505,7 @@ REST 和长连接都经 `NetProxy`。
 - **直接改已收下的技能**(`MemoryViewModel.editSkill`):点一份个人技能可以「编辑全文」,编辑框预填当前 SKILL.md,保存前过 `SkillDrafter.validate`,不过把原因留在框里;头部名字对齐目录名,来源、结果、状态都不动,旧版由 `PersonalSkills.update` 先归档,「恢复上一版」照常可用;恢复之后再点一次,回到恢复前的那份(`PersonalSkillFiles.revisions` 只列归档目录还在的版本)。
 - **个人技能自学**(`core/learn/skills/`、`app/task/RunLearning.kt`):任务办成后(`LearnGate`,不要求跑过最终核查),按条件起草一份个人技能(动作够多、没有跳过的接管、用户没自己办完、没有不同意的确认、不是回放出来的,见 `Eligibility`);起草时把已有的个人技能(连同待确认的草稿)逐行列给模型,这次的事是其中哪一份的同一类事由模型在头部写 `updates: <名字>`,代码只核对确有这份:指向已收下的就作为它的更新起草(收下时覆盖它,带着原文指纹核对),指向待确认的草稿就换掉那份草稿,名字对不上的当作新的一份(新的一份不能占已有的名字);草稿要用户在「记忆与技能」里收下才试用,试用时办成转为正式,失败就停用;正式技能近 3 次里有 2 次不好也停用(`SkillOutcomes`,结局没判成的不算)。
   开关「从办成的任务里学技能」默认开(旧设置在 `MemorySettings` 读时升级一次,之后用户关掉就保持关闭)。
-- **教 Mika**(`core/learn/teach/`、`app/teach/`、[`teach-mika.md`](teach-mika.md)):对话「＋」和空闲胶囊都能进入。
+- **教 Kiri**(`core/learn/teach/`、`app/teach/`、[`teach-kiri.md`](teach-kiri.md)):对话「＋」和空闲胶囊都能进入。
   确认一句目标并点「开始示范」后,才从无障碍事件记下点击、长按、输入、滚动和窗口切换;连续的滚动和输入会合并。
   采集和暂停时屏幕上方有一条无障碍浮层(`TeachChip`,与悬浮胶囊同类窗口,不申请通知或悬浮窗权限),写着正在学习或已暂停,并能暂停或结束;加不上就不开始,中途消失或无障碍断开就停下并不再记录。
   通知只是附加提示。

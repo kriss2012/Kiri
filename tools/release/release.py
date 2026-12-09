@@ -26,11 +26,11 @@ HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]  # tools/release -> 仓库根
 GRADLE_FILE = REPO_ROOT / "app" / "build.gradle.kts"
 APK_DIR = REPO_ROOT / "app" / "build" / "outputs" / "apk" / "release"
-GITHUB_REPO = "wangzan101/Mika"
-PACKAGE = "com.wangzan101.mika"
-# 发布密钥(CN=Mika, O=wangzan101)的证书指纹;签名换成别的证书说明本机签名没配对,老用户会装不上
+GITHUB_REPO = "kriss2012/Kiri"
+PACKAGE = "com.kriss2012.kiri"
+# Release certificate SHA-256 fingerprint
 RELEASE_CERT_SHA256 = "83a8dbc6ba68887997fe1842529e879eb68b1c2c39482ced4e3455e0596f27d2"
-SIGNING_PROPS = ["mikaReleaseStoreFile", "mikaReleaseStorePassword", "mikaReleaseKeyAlias", "mikaOldStoreFile"]
+SIGNING_PROPS = ["kiriReleaseStoreFile", "kiriReleaseStorePassword", "kiriReleaseKeyAlias", "kiriOldStoreFile"]
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 
 
@@ -66,7 +66,7 @@ def bump(gradle: str, version: str) -> tuple[str, int]:
 
 
 def apk_names(version: str) -> list[str]:
-    return [f"Mika-v{version}.apk", f"Mika-v{version}-arm64.apk"]
+    return [f"Kiri-v{version}.apk", f"Kiri-v{version}-arm64.apk"]
 
 
 def parse_badging(text: str) -> dict:

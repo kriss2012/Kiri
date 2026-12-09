@@ -30,17 +30,17 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(release.next_version("1.2.9"), "1.2.10")
 
     def test_parse_badging_and_certs(self):
-        badging = "package: name='com.wangzan101.mika' versionCode='56' versionName='0.1.55' platformBuildVersionName='16'"
-        self.assertEqual(release.parse_badging(badging), {"package": "com.wangzan101.mika", "code": 56, "name": "0.1.55"})
-        certs = "Signer #1 certificate DN: CN=Mika\nSigner #1 certificate SHA-256 digest: " + "a" * 64 + "\n"
+        badging = "package: name='com.kriss2012.kiri' versionCode='56' versionName='0.1.55' platformBuildVersionName='16'"
+        self.assertEqual(release.parse_badging(badging), {"package": "com.kriss2012.kiri", "code": 56, "name": "0.1.55"})
+        certs = "Signer #1 certificate DN: CN=Kiri\nSigner #1 certificate SHA-256 digest: " + "a" * 64 + "\n"
         self.assertEqual(release.parse_certs(certs), ["a" * 64])
 
     def test_read_properties_skips_comments_and_keeps_equals_in_values(self):
-        props = release.read_properties("# c\n\nmikaReleaseStorePassword=ab=c\nsdk.dir = /sdk\n")
-        self.assertEqual(props, {"mikaReleaseStorePassword": "ab=c", "sdk.dir": "/sdk"})
+        props = release.read_properties("# c\n\nkiriReleaseStorePassword=ab=c\nsdk.dir = /sdk\n")
+        self.assertEqual(props, {"kiriReleaseStorePassword": "ab=c", "sdk.dir": "/sdk"})
 
     def test_apk_names_match_the_published_assets(self):
-        self.assertEqual(release.apk_names("0.1.55"), ["Mika-v0.1.55.apk", "Mika-v0.1.55-arm64.apk"])
+        self.assertEqual(release.apk_names("0.1.55"), ["Kiri-v0.1.55.apk", "Kiri-v0.1.55-arm64.apk"])
 
 
 if __name__ == "__main__":

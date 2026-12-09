@@ -1,0 +1,314 @@
+package com.kriss2012.kiri.calls.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.kriss2012.kiri.calls.CallAudioConflicts
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.kriss2012.kiri.R
+import com.kriss2012.kiri.calls.CallActionResult
+import com.kriss2012.kiri.calls.CallText
+import com.kriss2012.kiri.calls.callText
+import com.kriss2012.kiri.calls.CallAudioMode
+import com.kriss2012.kiri.calls.CallConfig
+import com.kriss2012.kiri.calls.CallRuntime
+import com.kriss2012.kiri.calls.selectCallVoice
+import com.kriss2012.kiri.calls.selectPhoneVoice
+import com.kriss2012.kiri.settings.ProviderStore
+import com.kriss2012.kiri.ui.components.FooterNote
+import com.kriss2012.kiri.ui.components.GroupCard
+import com.kriss2012.kiri.ui.components.GroupLabel
+import com.kriss2012.kiri.ui.components.ListRow
+import com.kriss2012.kiri.ui.components.PageIntro
+import com.kriss2012.kiri.ui.components.PageScaffold
+import com.kriss2012.kiri.ui.components.RadioRow
+import com.kriss2012.kiri.ui.components.RowChevron
+import com.kriss2012.kiri.ui.components.RowValue
+import com.kriss2012.kiri.ui.components.SegmentedControl
+import com.kriss2012.kiri.ui.theme.MikaTheme
+import com.kriss2012.kiri.ui.theme.MikaType
+import com.kriss2012.kiri.voice.model.CallEngine
+import com.kriss2012.kiri.voice.model.SttSelection
+import com.kriss2012.kiri.voice.model.SttSelectionController
+import com.kriss2012.kiri.voice.model.TtsSelectionController
+import com.kriss2012.kiri.voice.model.VoiceCapability
+import com.kriss2012.kiri.voice.model.VoiceCatalogSnapshot
+import com.kriss2012.kiri.voice.model.VoiceModelEnvironment
+import com.kriss2012.kiri.voice.model.VoiceModelRef
+import com.kriss2012.kiri.voice.model.VoiceVoices
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import com.kriss2012.kiri.settings.ui.models.use
+import com.kriss2012.kiri.voice.ui.VoiceCatalogViewModel
+import com.kriss2012.kiri.voice.ui.VoiceMoreServices
+import com.kriss2012.kiri.voice.ui.VoiceOptionList
+import com.kriss2012.kiri.voice.ui.VoicePickerSheet
+import com.kriss2012.kiri.voice.ui.ensureInCatalog
+import com.kriss2012.kiri.voice.ui.modelOf
+import com.kriss2012.kiri.voice.ui.nameOf
+import com.kriss2012.kiri.voice.ui.rememberVoiceCatalogViewModel
+import com.kriss2012.kiri.voice.ui.tryChoice
+import com.kriss2012.kiri.voice.ui.voiceOptions
+
+/**
+ * 「电话用的听和说」: phone calls follow the voice settings by default, or get their own call mode and models
+ * (an 8 kHz phone recognizer, a calmer voice). Device recognition only hears the microphone, so it is never offered
+ * for listening on a call.
+ */
+@Composable
+internal fun CallVoiceScreen(runtime: CallRuntime, onBack: () -> Unit, onOpenServices: () -> Unit) {
+    val context = LocalContext.current
+    val voiceModels = remember { VoiceModelEnvironment.get(context) }
+    val viewModel = rememberVoiceCatalogViewModel(voiceModels)
+    val snapshot by runtime.realtimeCatalog.collectAsState()
+    val providers by remember { ProviderStore.get(context) }.providers.collectAsState()
+    val scope = rememberCoroutineScope()
+    val failureText = stringResource(R.string.calls_action_failed)
+    val sample = stringResource(R.string.voice_try_sample)
+    var busy by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf<CallActionResult?>(null) }
+    var voicesOpen by rememberSaveable { mutableStateOf(false) }
+    val s = snapshot.selections
+    val follows = s.callEngine == null && s.callStt == null && s.callTts == null && s.callRealtime == null
+    val engine = s.resolvedCallEngine
+    // 通话只用云端听写:语音输入选的是手机自带识别或本机语音包时,通话没有可沿用的
+    val sharedListen = (s.stt as? SttSelection.Model)?.ref?.takeIf { it.usableForCalls() }
+
+    fun run(action: suspend () -> CallActionResult) {
+        if (busy) return
+        busy = true
+        feedback = null
+        scope.launch {
+            try {
+                feedback = action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                feedback = CallActionResult(false, e.callText() ?: CallText.raw(failureText))
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    PageScaffold(stringResource(R.string.calls_voice_title), onBack, Modifier.testTag("call-voice")) {
+        PageIntro(stringResource(R.string.calls_voice_phone_lead))
+        feedback?.let { CallFeedback(it) }
+        GroupCard {
+            val followBad = s.resolvedEngine == CallEngine.Standard && sharedListen == null
+            RadioRow(
+                stringResource(R.string.calls_voice_follow_settings), selected = follows, enabled = !busy, first = true,
+                subtitle = followLine(snapshot),
+                below = if (followBad) { { Text(stringResource(R.string.calls_voice_device_warn), style = MikaType.Hint, color = MikaTheme.colors.warn) } } else null,
+                onClick = { if (!follows) run { runtime.selectPhoneVoice(null, null, null) } },
+                modifier = Modifier.testTag("call-voice-follow"),
+            )
+            RadioRow(
+                stringResource(R.string.calls_voice_own_settings), selected = !follows, enabled = !busy,
+                note = stringResource(R.string.calls_voice_own_settings_sub),
+                onClick = {
+                    if (follows) run { runtime.selectPhoneVoice(engine, sharedListen, s.tts) }
+                },
+                modifier = Modifier.testTag("call-voice-own"),
+            )
+        }
+        if (!follows) {
+            GroupLabel(stringResource(R.string.calls_voice_for_calls))
+            SegmentedControl(
+                listOf(stringResource(R.string.call_mode_standard), stringResource(R.string.call_mode_realtime)),
+                if (engine == CallEngine.Standard) 0 else 1,
+                { i ->
+                    val picked = if (i == 0) CallEngine.Standard else CallEngine.Realtime
+                    if (picked != engine) run { runtime.selectPhoneVoice(picked, s.callStt, s.callTts, s.callTtsVoice) }
+                },
+                Modifier.padding(bottom = 12.dp), tags = listOf("call-engine-standard", "call-engine-realtime"),
+            )
+            if (engine == CallEngine.Standard) {
+                val listen = s.callStt ?: sharedListen
+                GroupLabel(stringResource(R.string.call_mode_listen))
+                VoiceOptionList(
+                    callListenOptions(snapshot, providers),
+                    listen, stringResource(R.string.voice_try_stt), viewModel,
+                    onPick = { option -> run { runtime.selectPhoneVoice(CallEngine.Standard, viewModel.ensureInCatalog(option), s.callTts, s.callTtsVoice) } },
+                    onTest = { option -> viewModel.tryChoice(option, sample) },
+                    pickable = { !busy },
+                )
+                val speak = s.callTts ?: s.tts
+                GroupLabel(stringResource(R.string.call_mode_speak))
+                VoiceOptionList(
+                    voiceOptions(VoiceCapability.TTS, snapshot, providers).filter { it.ref != TtsSelectionController.SYSTEM_TTS_REF },
+                    speak, stringResource(R.string.voice_try_tts), viewModel,
+                    onPick = { option -> run { runtime.selectPhoneVoice(CallEngine.Standard, s.callStt, viewModel.ensureInCatalog(option), "") } },
+                    onTest = { option -> viewModel.tryChoice(option, sample) },
+                    pickable = { !busy },
+                )
+                val own = s.callTts
+                val model = snapshot.modelOf(own)
+                if (own != null && model != null) {
+                    GroupCard(Modifier.padding(top = 8.dp)) {
+                        ListRow(null, stringResource(R.string.voice_voice), first = true, onClick = { voicesOpen = true },
+                            modifier = Modifier.testTag("call-voice-tts-voice")) {
+                            RowValue(if (s.callTtsVoice.isBlank()) stringResource(R.string.voice_voice_default) else VoiceVoices.label(model, s.callTtsVoice))
+                            RowChevron()
+                        }
+                    }
+                    if (voicesOpen) {
+                        VoicePickerSheet(
+                            VoiceVoices.withCurrent(VoiceVoices.tts(model), s.callTtsVoice),
+                            onPick = { picked -> run { runtime.selectPhoneVoice(CallEngine.Standard, s.callStt, own, picked) } },
+                            onDismiss = { voicesOpen = false },
+                            model = model,
+                        )
+                    }
+                }
+            } else {
+                RealtimeForCalls(runtime, snapshot, providers, viewModel, voiceModels, busy, voicesOpen, { voicesOpen = it }, ::run)
+            }
+        }
+        VoiceMoreServices(onOpenServices)
+    }
+}
+
+@Composable
+private fun followLine(snapshot: VoiceCatalogSnapshot): String {
+    val s = snapshot.selections
+    val none = stringResource(R.string.voice_hub_none)
+    return when (s.resolvedEngine) {
+        CallEngine.Standard -> {
+            val listen = (s.stt as? SttSelection.Model)?.let { snapshot.nameOf(it.ref) } ?: stringResource(R.string.voice_source_device)
+            stringResource(R.string.calls_voice_listen_speak, listen, snapshot.nameOf(s.tts) ?: none)
+        }
+        CallEngine.Realtime -> callModeLine(snapshot, CallEngine.Realtime)
+    }
+}
+
+/** Phone calls' own realtime model and its voice. */
+@Composable
+private fun RealtimeForCalls(
+    runtime: CallRuntime, snapshot: VoiceCatalogSnapshot, providers: List<com.kriss2012.kiri.settings.Provider>,
+    viewModel: VoiceCatalogViewModel, voiceModels: VoiceModelEnvironment, busy: Boolean,
+    voicesOpen: Boolean, setVoicesOpen: (Boolean) -> Unit, run: (suspend () -> CallActionResult) -> Unit,
+) {
+    val s = snapshot.selections
+    val own = s.callRealtime
+    val effective = own ?: s.realtime
+    GroupLabel(stringResource(R.string.call_mode_realtime_model))
+    VoiceOptionList(
+        voiceOptions(VoiceCapability.REALTIME, snapshot, providers), effective, stringResource(R.string.voice_try_realtime), viewModel,
+        onPick = { option -> run { runtime.selectCallVoice(viewModel.ensureInCatalog(option)) } },
+        onTest = { option -> viewModel.tryChoice(option, "") },
+        pickable = { !busy },
+    )
+    val model = snapshot.modelOf(effective)
+    val binding = model?.realtime
+    if (model != null && binding != null) {
+        val voice = if (own != null) s.callSpeaker.ifBlank { binding.speaker } else binding.speaker
+        GroupCard(
+            Modifier.padding(top = 8.dp),
+            note = if (own == null) stringResource(R.string.calls_voice_shared_note) else null,
+        ) {
+            ListRow(null, stringResource(R.string.voice_voice), first = true, onClick = { setVoicesOpen(true) },
+                modifier = Modifier.testTag("call-voice-speaker")) {
+                RowValue(if (voice.isBlank()) stringResource(R.string.voice_voice_default) else VoiceVoices.label(voice))
+                RowChevron()
+            }
+        }
+        if (voicesOpen) {
+            VoicePickerSheet(
+                VoiceVoices.withCurrent(VoiceVoices.realtime(binding.protocol), voice),
+                onPick = { picked ->
+                    if (own != null) run { runtime.selectCallVoice(own, picked) }
+                    else voiceModels.catalog.upsertModel(model.copy(realtime = binding.copy(speaker = picked)))
+                },
+                onDismiss = { setVoicesOpen(false) },
+            )
+        }
+    }
+}
+
+/** One-line summary for the call settings row: how phone calls listen and speak. */
+@Composable
+internal fun callVoiceSummary(runtime: CallRuntime): String {
+    val snapshot by runtime.realtimeCatalog.collectAsState()
+    val s = snapshot.selections
+    val follows = s.callEngine == null && s.callStt == null && s.callTts == null && s.callRealtime == null
+    if (follows) return stringResource(R.string.calls_voice_follow_settings) + " · " + followLine(snapshot)
+    val none = stringResource(R.string.voice_hub_none)
+    return stringResource(R.string.calls_voice_own_settings) + " · " + when (s.resolvedCallEngine) {
+        CallEngine.Standard -> stringResource(
+            R.string.calls_voice_listen_speak,
+            snapshot.nameOf(s.callStt ?: (s.stt as? SttSelection.Model)?.ref) ?: none,
+            snapshot.nameOf(s.callTts ?: s.tts) ?: none,
+        )
+        CallEngine.Realtime -> snapshot.nameOf(s.callRealtime ?: s.realtime) ?: none
+    }
+}
+
+/**
+ * 「手机通话音频」: how call audio reaches Mika on this phone, and the user's confirmation that both directions work.
+ * Auto-answer stays blocked until that confirmation, for the route in use.
+ */
+@Composable
+internal fun CallAudioScreen(
+    config: CallConfig, audioDetail: String?, canConfigure: Boolean, canVerify: Boolean,
+    onMode: (CallAudioMode) -> Unit, onVerify: (Boolean) -> Unit, onBack: () -> Unit,
+) {
+    val c = MikaTheme.colors
+    PageScaffold(stringResource(R.string.calls_audio_title), onBack, Modifier.testTag("call-audio")) {
+        PageIntro(stringResource(R.string.calls_audio_lead))
+        GroupLabel(stringResource(R.string.calls_audio_route))
+        GroupCard {
+            CallAudioMode.entries.forEachIndexed { i, mode ->
+                RadioRow(
+                    stringResource(if (mode == CallAudioMode.DIRECT) R.string.calls_audio_direct else R.string.calls_audio_redirect),
+                    selected = config.audioMode == mode, onClick = { if (config.audioMode != mode) onMode(mode) },
+                    first = i == 0, enabled = canConfigure,
+                    note = stringResource(if (mode == CallAudioMode.DIRECT) R.string.calls_audio_direct_note else R.string.calls_audio_redirect_note),
+                    modifier = Modifier.testTag("call-audio-${mode.name.lowercase()}"),
+                )
+            }
+        }
+        GroupLabel(stringResource(R.string.calls_audio_check))
+        val context = LocalContext.current
+        val audioNote = listOfNotNull(audioDetail, stringResource(R.string.calls_audio_footer), CallAudioConflicts.hint(context)).joinToString("\n")
+        GroupCard(note = audioNote) {
+            Row(
+                Modifier.fillMaxWidth().toggleable(config.audioVerified, enabled = canVerify, role = Role.Checkbox, onValueChange = onVerify)
+                    .padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp).testTag("call-audio-verified"),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(config.audioVerified, onCheckedChange = null, enabled = canVerify)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.calls_audio_verified), style = MikaType.Body)
+                    Text(stringResource(R.string.calls_verify_note), style = MikaType.Hint, color = c.ink3)
+                }
+            }
+        }
+    }
+}
+
+/** The status shown on the audio row. */
+@Composable
+internal fun callAudioSummary(config: CallConfig): String = stringResource(
+    if (config.audioMode == CallAudioMode.DIRECT) R.string.calls_audio_direct else R.string.calls_audio_redirect,
+) + " · " + stringResource(if (config.audioVerified) R.string.calls_audio_checked else R.string.calls_audio_unchecked)

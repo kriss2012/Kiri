@@ -1,80 +1,50 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Mika authors
-"""从一份几何定义生成 Mika 标志的全部资源。
+# Copyright (c) 2026 Kiri authors
+"""Generate all Kiri brand logo and icon assets from one geometric definition.
 
-标志:两块圆角方块,中间的缺口以整圆 U 形收口,下方一道桥把两块连起来,桥下沿两端带小圆角。
-改标志只改这里的常量,再跑一遍本脚本,所有地方一起更新:
+Outputs:
+  app/src/main/res/drawable/kiri_launcher_foreground.xml   Adaptive launcher icon foreground & monochrome layer
+  app/src/main/res/values/colors_launcher.xml              Adaptive launcher icon background color
+  app/src/main/res/drawable/ic_notification.xml            Status bar notification icon
+  app/src/main/res/drawable-nodpi/kiri_launcher_art.png    In-app logo (capsule, drawer, welcome, about)
+  docs/media/logo.svg / logo.png                           Rounded square logo for README & docs
+  companions/mika/scripts/mika_desk/kiri-logo.png          Desktop companion web UI icon
 
-  app/src/main/res/drawable/mika_launcher_foreground.xml   桌面图标前景(自适应图标,也作主题图标的单色层)
-  app/src/main/res/values/colors_launcher.xml              桌面图标底色
-  app/src/main/res/drawable/ic_notification.xml            通知栏小图标
-  app/src/main/res/drawable-nodpi/mika_launcher_art.png    App 内的 logo(胶囊、侧栏、欢迎页、关于页)
-  docs/media/logo.svg / logo.png                           README 用的圆角方块 logo
-  companions/mika/scripts/mika_desk/mika-logo.png          电脑端页面的图标
-
-PNG 需要 Pillow;矢量文件不需要。用法:python3 tools/brand/build_icons.py
+Requires Pillow for PNG generation. Usage: python tools/brand/build_icons.py
 """
 
-import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-BACKGROUND = "#131317"
-MARK = "#F6F4EF"
+BACKGROUND = "#08070D"
+MARK = "#FFFFFF"
 
-# 标志自身的比例(以标志总宽为 1)
-BLOCK_W = 0.426      # 单块宽
-BLOCK_H = 0.680      # 方块高
-RADIUS = 0.102       # 方块圆角
-BRIDGE = 0.22        # 桥厚,占方块高
-FILLET = 0.05        # 桥下沿两端的圆角,占方块高
+# Normalized contour points of the Kiri "K" mark centered at (0, 0) with width = 1.0.
+K_MARK_NORM = [
+    (-0.3636, -0.4045), (-0.1691, -0.4027), (-0.1400, -0.3936), (-0.1145, -0.3773),
+    (-0.0891, -0.3464), (-0.0745, -0.3045), (-0.0727, -0.1427), (-0.0691, -0.1318),
+    (-0.0564, -0.1173), (-0.0400, -0.1118), (-0.0164, -0.1191), (-0.0055, -0.1300),
+    ( 0.1073, -0.3427), ( 0.1218, -0.3627), ( 0.1527, -0.3882), ( 0.1836, -0.4009),
+    ( 0.2109, -0.4045), ( 0.3764, -0.4045), ( 0.4109, -0.3973), ( 0.4455, -0.3773),
+    ( 0.4745, -0.3427), ( 0.4873, -0.3100), ( 0.4909, -0.2645), ( 0.4818, -0.2264),
+    ( 0.4600, -0.1900), ( 0.2855, -0.0264), ( 0.2800, -0.0155), ( 0.2800,  0.0155),
+    ( 0.2855,  0.0264), ( 0.4418,  0.1718), ( 0.4727,  0.2082), ( 0.4891,  0.2518),
+    ( 0.4909,  0.2882), ( 0.4800,  0.3318), ( 0.4600,  0.3627), ( 0.4273,  0.3900),
+    ( 0.3945,  0.4027), ( 0.3764,  0.4045), ( 0.2109,  0.4045), ( 0.1836,  0.4009),
+    ( 0.1527,  0.3882), ( 0.1327,  0.3736), ( 0.1073,  0.3427), (-0.0055,  0.1300),
+    (-0.0164,  0.1191), (-0.0400,  0.1118), (-0.0564,  0.1173), (-0.0691,  0.1318),
+    (-0.0727,  0.1427), (-0.0727,  0.2900), (-0.0782,  0.3209), (-0.0945,  0.3555),
+    (-0.1273,  0.3864), (-0.1545,  0.3991), (-0.1873,  0.4045), (-0.3636,  0.4045),
+    (-0.4109,  0.3955), (-0.4473,  0.3755), (-0.4709,  0.3518), (-0.4836,  0.3318),
+    (-0.4927,  0.3118), (-0.5000,  0.2791), (-0.5000, -0.2791), (-0.4927, -0.3118),
+    (-0.4836, -0.3318), (-0.4709, -0.3518), (-0.4473, -0.3755), (-0.4109, -0.3955),
+]
 
-# 标志在各处占画布宽度的比例
-LAUNCHER_LAYER = 0.41   # 自适应图标 108dp 图层;桌面只露出中间 72dp,相当于占可见区 61.5%
-VISIBLE = 0.615         # App 内、README、电脑端:画布就是看得到的区域
-NOTIFICATION = 0.75     # 通知图标 24dp 画布
-
-
-def mark_paths(canvas, width_frac):
-    """标志在 canvas×canvas 画布正中的轮廓:每条子路径是一串 ("L", 点) / ("A", 圆心, 半径, 起角, 止角)。
-    角度按屏幕坐标(y 向下)计,角度增大是顺时针;所有子路径都顺时针,非零规则下取并集。"""
-    w = canvas * width_frac
-    bw, bh, r = BLOCK_W * w, BLOCK_H * w, RADIUS * w
-    x0, y0 = (canvas - w) / 2, (canvas - bh) / 2
-    lx1, rx0, x1, y1 = x0 + bw, x0 + w - bw, x0 + w, y0 + bh
-    hg = (rx0 - lx1) / 2
-    cx = (lx1 + rx0) / 2
-    yb = y1 - r                      # 桥下沿和方块圆角起弯处平齐
-    yt = yb - BRIDGE * bh
-    f = FILLET * bh
-    e = min(r, hg) / 2               # 桥两侧伸进方块一点,避免接缝
-
-    def rounded(ax, ay, bx, by):
-        return [("L", (ax + r, ay)), ("L", (bx - r, ay)), ("A", (bx - r, ay + r), r, -90, 0),
-                ("L", (bx, by - r)), ("A", (bx - r, by - r), r, 0, 90),
-                ("L", (ax + r, by)), ("A", (ax + r, by - r), r, 90, 180),
-                ("L", (ax, ay + r)), ("A", (ax + r, ay + r), r, 180, 270)]
-
-    # 桥下沿两端的圆角:同时切于桥下沿和方块的圆角
-    reach = math.sqrt(r * r + 2 * r * f)
-    rc, lc = (rx0 + r, yb), (lx1 - r, yb)              # 两块靠里的下角圆心
-    rf, lf = (rx0 + r - reach, yb + f), (lx1 - r + reach, yb + f)
-    ra = math.degrees(math.atan2(rc[1] - rf[1], rc[0] - rf[0]))
-    la = math.degrees(math.atan2(lc[1] - lf[1], lc[0] - lf[0]))
-    bridge = [("L", (lx1 - e, yt - hg)), ("L", (lx1, yt - hg)),
-              ("A", (cx, yt - hg), hg, 180, 0),
-              ("L", (rx0 + e, yt - hg)), ("L", (rx0 + e, yb)),
-              ("L", _pt(rf, f, ra)), ("A", rf, f, ra, -90),
-              ("L", (lf[0], yb)),
-              ("A", lf, f, -90, la - 360 if la > 0 else la),
-              ("L", (lx1 - e, yb))]
-    return [rounded(x0, y0, lx1, y1), rounded(rx0, y0, x1, y1), bridge]
-
-
-def _pt(c, rad, a):
-    return c[0] + rad * math.cos(math.radians(a)), c[1] + rad * math.sin(math.radians(a))
+LAUNCHER_LAYER = 0.38   # 108dp adaptive icon layer (visible center 72dp => ~57% mark width)
+VISIBLE = 0.56          # In-app, README, and desktop icons
+NOTIFICATION = 0.78     # 24dp notification small icon
 
 
 def _n(v):
@@ -82,48 +52,35 @@ def _n(v):
     return "0" if s in ("-0", "") else s
 
 
-def path_data(paths):
-    """SVG / 安卓矢量图共用的 pathData。"""
-    out = []
-    for sub in paths:
-        first = True
-        for seg in sub:
-            if seg[0] == "L":
-                out.append(("M" if first else "L") + f"{_n(seg[1][0])},{_n(seg[1][1])}")
-            else:
-                _, c, rad, a0, a1 = seg
-                if first:
-                    x, y = _pt(c, rad, a0)
-                    out.append(f"M{_n(x)},{_n(y)}")
-                x, y = _pt(c, rad, a1)
-                out.append(f"A{_n(rad)},{_n(rad)} 0 0,{1 if a1 > a0 else 0} {_n(x)},{_n(y)}")
-            first = False
-        out.append("Z")
-    return "".join(out)
+def scaled_polygon(canvas, width_frac, scale=1.0):
+    w = canvas * width_frac * scale
+    cx = canvas * scale / 2.0
+    cy = canvas * scale / 2.0
+    return [(cx + x * w, cy + y * w) for x, y in K_MARK_NORM]
 
 
-def polygons(paths, scale=1.0, steps=24):
-    """光栅化用:把弧按小段取点。"""
-    polys = []
-    for sub in paths:
-        pts = []
-        for seg in sub:
-            if seg[0] == "L":
-                pts.append(seg[1])
-            else:
-                _, c, rad, a0, a1 = seg
-                for i in range(steps + 1):
-                    pts.append(_pt(c, rad, a0 + (a1 - a0) * i / steps))
-        polys.append([(x * scale, y * scale) for x, y in pts])
-    return polys
+def path_data(canvas, width_frac):
+    pts = scaled_polygon(canvas, width_frac)
+    segs = [f"M{_n(pts[0][0])},{_n(pts[0][1])}"]
+    segs.extend(f"L{_n(x)},{_n(y)}" for x, y in pts[1:])
+    segs.append("Z")
+    return "".join(segs)
 
 
 def vector_xml(comment, size_dp, viewport, data, color):
-    return (f'<?xml version="1.0" encoding="utf-8"?>\n<!-- {comment}由 tools/brand/build_icons.py 生成,不要手改 -->\n'
-            f'<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
-            f'    android:width="{size_dp}dp"\n    android:height="{size_dp}dp"\n'
-            f'    android:viewportWidth="{viewport}"\n    android:viewportHeight="{viewport}">\n'
-            f'    <path\n        android:fillColor="{color}"\n        android:pathData="{data}" />\n</vector>\n')
+    return (
+        f'<?xml version="1.0" encoding="utf-8"?>\n'
+        f'<!-- {comment} Generated by tools/brand/build_icons.py; do not edit manually. -->\n'
+        f'<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        f'    android:width="{size_dp}dp"\n'
+        f'    android:height="{size_dp}dp"\n'
+        f'    android:viewportWidth="{viewport}"\n'
+        f'    android:viewportHeight="{viewport}">\n'
+        f'    <path\n'
+        f'        android:fillColor="{color}"\n'
+        f'        android:pathData="{data}" />\n'
+        f'</vector>\n'
+    )
 
 
 def rgb(h):
@@ -134,9 +91,7 @@ def raster(px, width_frac, rounded_corner=None, ss=4):
     from PIL import Image, ImageDraw
     n = px * ss
     mask = Image.new("L", (n, n), 0)
-    d = ImageDraw.Draw(mask)
-    for poly in polygons(mark_paths(px, width_frac), scale=ss):
-        d.polygon(poly, fill=255)
+    ImageDraw.Draw(mask).polygon(scaled_polygon(px, width_frac, scale=ss), fill=255)
     im = Image.new("RGBA", (n, n), rgb(BACKGROUND) + (255,))
     im.paste(Image.new("RGBA", (n, n), rgb(MARK) + (255,)), (0, 0), mask)
     if rounded_corner is not None:
@@ -155,28 +110,50 @@ def write(rel, text):
 
 
 def main():
-    write("app/src/main/res/drawable/mika_launcher_foreground.xml",
-          vector_xml("桌面图标前景(108dp 自适应图层),也作安卓 13+ 主题图标的单色层。", 108, 108,
-                     path_data(mark_paths(108, LAUNCHER_LAYER)), MARK.replace("#", "#FF")))
-    write("app/src/main/res/values/colors_launcher.xml",
-          '<?xml version="1.0" encoding="utf-8"?>\n<!-- 桌面图标底色;由 tools/brand/build_icons.py 生成 -->\n'
-          f'<resources>\n    <color name="mika_launcher_background">{BACKGROUND}</color>\n</resources>\n')
-    write("app/src/main/res/drawable/ic_notification.xml",
-          vector_xml("通知小图标:Mika 标志;状态栏只显示形状,颜色由系统决定。", 24, 24,
-                     path_data(mark_paths(24, NOTIFICATION)), "#FFFFFFFF"))
+    write(
+        "app/src/main/res/drawable/kiri_launcher_foreground.xml",
+        vector_xml(
+            "Adaptive launcher icon foreground (108dp) and monochrome layer.",
+            108,
+            108,
+            path_data(108, LAUNCHER_LAYER),
+            "#FFFFFFFF",
+        ),
+    )
+    write(
+        "app/src/main/res/values/colors_launcher.xml",
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<!-- Launcher icon background color; generated by tools/brand/build_icons.py -->\n'
+        f'<resources>\n    <color name="kiri_launcher_background">{BACKGROUND}</color>\n</resources>\n',
+    )
+    write(
+        "app/src/main/res/drawable/ic_notification.xml",
+        vector_xml(
+            "Notification icon: Kiri mark; status bar tints by system.",
+            24,
+            24,
+            path_data(24, NOTIFICATION),
+            "#FFFFFFFF",
+        ),
+    )
     corner = 0.225
-    write("docs/media/logo.svg",
-          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">\n'
-          f'  <rect width="512" height="512" rx="{_n(512 * corner)}" fill="{BACKGROUND}"/>\n'
-          f'  <path fill="{MARK}" d="{path_data(mark_paths(512, VISIBLE))}"/>\n</svg>\n')
+    write(
+        "docs/media/logo.svg",
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">\n'
+        f'  <rect width="512" height="512" rx="{_n(512 * corner)}" fill="{BACKGROUND}"/>\n'
+        f'  <path fill="{MARK}" d="{path_data(512, VISIBLE)}"/>\n'
+        '</svg>\n',
+    )
     try:
         import PIL  # noqa: F401
     except ImportError:
-        print("没装 Pillow,跳过 PNG")
+        print("Pillow not installed, skipping PNGs")
         return
-    for rel, im in [("app/src/main/res/drawable-nodpi/mika_launcher_art.png", raster(512, VISIBLE)),
-                    ("docs/media/logo.png", raster(512, VISIBLE, rounded_corner=corner)),
-                    ("companions/mika/scripts/mika_desk/mika-logo.png", raster(108, VISIBLE))]:
+    for rel, im in [
+        ("app/src/main/res/drawable-nodpi/kiri_launcher_art.png", raster(512, VISIBLE)),
+        ("docs/media/logo.png", raster(512, VISIBLE, rounded_corner=corner)),
+        ("companions/mika/scripts/mika_desk/kiri-logo.png", raster(108, VISIBLE)),
+    ]:
         im.save(ROOT / rel, optimize=True)
         print("wrote", rel)
 
