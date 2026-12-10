@@ -24,7 +24,7 @@ class UpdateMirrorStoreTest {
     @Test fun missingFileIsSeededWithPresetsOnce() {
         val store = loaded(store())
         assertEquals(UpdateMirrors.PRESETS.map { it.prefix }, store.mirrors.value.map { it.prefix })
-        assertTrue(store.enabled.value) // 镜像下载默认打开
+        assertFalse(store.enabled.value) // Disabled by default for privacy
         assertTrue(file().isFile)
 
         // 用户改过之后再次启动,不会被预设覆盖。
