@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ ec4ad9fee23e -->
+<!-- translated-from: README.md @ 67611db24b3a -->
 <div align="center">
 
 <img src="../media/logo.png" alt="Kiri" width="88" />
