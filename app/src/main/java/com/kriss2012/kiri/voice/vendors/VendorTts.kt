@@ -264,7 +264,7 @@ internal object VendorTts {
         val request = Request.Builder().url("https://$region.tts.speech.microsoft.com/cognitiveservices/v1")
             .header("Ocp-Apim-Subscription-Key", apiKey)
             .header("X-Microsoft-OutputFormat", "raw-24khz-16bit-mono-pcm")
-            .header("User-Agent", "mika")
+            .header("User-Agent", "Kiri")
             .post(azureSsml(text, voice, speed).toRequestBody("application/ssml+xml".toMediaType())).build()
         PcmAudio(VendorHttp.bytes(request), 24_000)
     }

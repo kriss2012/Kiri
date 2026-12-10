@@ -95,8 +95,12 @@ private fun DeskReply(ex: Exchange, key: String, conversationId: String?, reduce
                 scope.launch { if (!AttachFiles.openSent(context, id, item.path)) Toast.makeText(context, AttachCopy.GONE, Toast.LENGTH_SHORT).show() }
             }
         }
-        if (ex.status is ExchangeStatus.Failed) {
+        val failed = ex.status as? ExchangeStatus.Failed
+        if (failed != null) {
             Text(stringResource(R.string.desk_reply_failed), Modifier.padding(top = 2.dp), style = MikaType.Caption, color = c.ink3)
+            if (failed.reason.isNotBlank()) {
+                Text(failed.reason, Modifier.padding(top = 2.dp), style = MikaType.Caption, color = c.bad)
+            }
         }
     }
 }
