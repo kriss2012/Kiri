@@ -174,7 +174,7 @@ class CatalogTest(unittest.TestCase):
     def test_catalog_shape(self):
         catalog = publish.render_catalog([sample_pack()])
         self.assertEqual(catalog["schema"], 1)
-        self.assertEqual(catalog["release"], "https://github.com/wangzan101/Mika/releases/download/voice-models-v1/")
+        self.assertEqual(catalog["release"], "https://github.com/kriss2012/Kiri/releases/download/voice-models-v1/")
         pack = catalog["packs"][0]
         self.assertEqual(
             list(pack),
@@ -262,9 +262,10 @@ class UploadTest(unittest.TestCase):
                 publish.upload_args(tag)
 
     def test_asset_upload_args_name_files_by_asset(self):
-        argv = publish.asset_upload_args("voice-models-v1", [Path("/s/demo-int8--model.onnx")])
+        path = Path("/s/demo-int8--model.onnx")
+        argv = publish.asset_upload_args("voice-models-v1", [path])
         self.assertEqual(argv[:4], ["gh", "release", "upload", "voice-models-v1"])
-        self.assertIn("/s/demo-int8--model.onnx", argv)
+        self.assertIn(str(path), argv)
 
     def test_upload_refuses_existing_release_that_is_not_prerelease(self):
         gh = FakeGh(view={"isPrerelease": False, "tagName": "voice-models-v1"})
@@ -292,6 +293,27 @@ class UploadTest(unittest.TestCase):
     def test_upload_refuses_tag_that_differs_from_catalog_release(self):
         with self.assertRaises(publish.RefuseUpload):
             publish.upload([sample_pack()], Path("/nonexistent"), "voice-models-v2", run=FakeGh())
+
+    def test_bundle_writes_release_assets_and_import_zip(self):
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache = root / "cache"
+            out = root / "out"
+            publish.fetch([sample_pack()], cache, opener=good_web())
+            assets_dir, zips_dir = publish.bundle([sample_pack()], cache, out)
+            self.assertEqual(
+                sorted(p.name for p in assets_dir.iterdir()),
+                ["demo-int8--LICENSE", "demo-int8--model.onnx", "demo-int8--tokens.txt"],
+            )
+            zip_file = zips_dir / "demo-int8.zip"
+            self.assertTrue(zip_file.is_file())
+            with zipfile.ZipFile(zip_file) as zf:
+                self.assertEqual(
+                    sorted(zf.namelist()),
+                    ["demo-int8/LICENSE", "demo-int8/model.onnx", "demo-int8/tokens.txt"],
+                )
 
 
 class InputErrorTest(unittest.TestCase):

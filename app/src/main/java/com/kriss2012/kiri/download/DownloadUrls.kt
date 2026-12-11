@@ -16,7 +16,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
  */
 object DownloadUrls {
     private val release = "${MikaLinks.RELEASES}/download/".toHttpUrl()
-    private val voiceModelsRelease = "https://github.com/wangzan101/Mika/releases/download/voice-models-v1/".toHttpUrl()
+    private val voiceModelsRelease = "${MikaLinks.RELEASES}/download/voice-models-v1/".toHttpUrl()
     private val commit = "[0-9a-f]{40}"
     /** 上游主机和它的固定提交路径形式:`/<作者>/<仓库>/resolve/<提交>/…`、`/<作者>/<仓库>/<提交>/…`。 */
     private val upstream = mapOf(

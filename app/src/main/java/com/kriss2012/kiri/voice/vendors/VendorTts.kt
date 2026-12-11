@@ -90,7 +90,7 @@ internal object VendorTts {
     // ---- Volcano Engine speech synthesis (HTTP, chunked JSON lines) ----
 
     fun volcBody(text: String, voice: String, speed: Float): String = buildJsonObject {
-        putJsonObject("user") { put("uid", "mika") }
+        putJsonObject("user") { put("uid", "kiri") }
         putJsonObject("req_params") {
             put("text", text)
             put("speaker", voice)

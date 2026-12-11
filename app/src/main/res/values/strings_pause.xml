@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Pause Mika (Settings > Pause Mika), and what paused entry points say when they turn work away. -->
+    <!-- Pause Kiri (Settings > Pause Kiri), and what paused entry points say when they turn work away. -->
     <string name="pause_title">Pause Kiri</string>
     <string name="pause_row_sub_active">Stop all of Kiri’s work until you resume</string>
     <string name="pause_row_sub_paused">Paused: no tasks or plans run</string>

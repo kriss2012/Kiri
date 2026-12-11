@@ -90,7 +90,7 @@ internal class VoiceBriefingConversation(initialBrief: CallTaskBrief?) {
         fun promptFor(languageTag: String?, greeting: String = GREETING): String {
             if (CallPolicy.isChineseLanguage(languageTag)) return PROMPT
             val lang = java.util.Locale.forLanguageTag(languageTag!!).getDisplayLanguage(java.util.Locale.ENGLISH).ifBlank { "English" }
-            return "You are phone assistant Mika. Right now you are only taking a pre-call briefing from the phone owner; no call has been dialed yet. " +
+            return "You are phone assistant Kiri. Right now you are only taking a pre-call briefing from the phone owner; no call has been dialed yet. " +
                 "Speak concisely in $lang. Ask only one truly missing question at a time about goal, must-ask questions, context, or constraints. " +
                 "Owner corrections override earlier statements. Never claim you already dialed or completed anything. " +
                 "Wait until the owner says \"I'm done, make the call\" on its own to authorize dialing; never say it for them or suggest shortcuts. " +

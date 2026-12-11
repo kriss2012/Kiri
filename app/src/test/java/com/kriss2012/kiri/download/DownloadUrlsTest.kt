@@ -8,7 +8,7 @@ import java.io.File
 
 class DownloadUrlsTest {
     private val mirrors = listOf(UpdateMirror("m", "GhFast", "https://ghfast.top/"))
-    private val release = "https://github.com/wangzan101/Mika/releases/download/voice-models-v1/sensevoice-small-int8--tokens.txt"
+    private val release = "https://github.com/kriss2012/Kiri/releases/download/voice-models-v1/sensevoice-small-int8--tokens.txt"
     private val upstream = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-tokens.txt"
 
     /** 和更新原来的规则一模一样:官方附件,或「镜像前缀 + 官方地址」,都得是 .apk。 */
@@ -62,12 +62,12 @@ class DownloadUrlsTest {
             "https://evil.test/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-tokens.txt",
             "http://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-tokens.txt",
             "https://user@huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-tokens.txt",
-            "https://user:pass@github.com/wangzan101/Mika/releases/download/voice-models-v1/x",
+            "https://user:pass@github.com/kriss2012/Kiri/releases/download/voice-models-v1/x",
             "https://huggingface.co:8443/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-tokens.txt",
             "https://huggingface.co.evil.test/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-tokens.txt",
             // 上游只认固定提交,不认会变的分支。
             "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/main/base-tokens.txt",
-            "https://github.com/other/Mika/releases/download/voice-models-v1/x",
+            "https://github.com/other/Kiri/releases/download/voice-models-v1/x",
             "https://raw.githubusercontent.com/openai/whisper/main/LICENSE",
         )) rejects { DownloadUrls.requireTrusted(url, url, mirrors, null) }
         for ((url, official, allowed) in listOf(

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch, describe and publish Mika's offline voice-recognition packs.
+"""Fetch, describe and publish Kiri's offline voice-recognition packs.
 
 packs.json (next to this script) is the hand-edited source of truth: which model files, pinned to
 which HuggingFace commit, with their expected size and SHA-256. From it this script:
@@ -18,23 +18,25 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import urllib.request
+import zipfile
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent.parent
 PACKS_FILE = HERE / "packs.json"
 CATALOG_FILE = REPO_ROOT / "app" / "src" / "main" / "assets" / "voice-models" / "catalog.json"
-DEFAULT_CACHE = Path.home() / ".cache" / "mika-voice-models"
+DEFAULT_CACHE = Path.home() / ".cache" / "kiri-voice-models"
 
 SCHEMA = 1
-GITHUB_REPO = "wangzan101/Mika"
+GITHUB_REPO = "kriss2012/Kiri"
 RELEASE_TAG = "voice-models-v1"
 RELEASE_URL = f"https://github.com/{GITHUB_REPO}/releases/download/{RELEASE_TAG}/"
 TAG_PATTERN = re.compile(r"voice-models-v[0-9]+")
-USER_AGENT = "mika-voice-models-publish"
+USER_AGENT = "kiri-voice-models-publish"
 CHUNK = 1 << 20
 
 PACK_FIELDS = ["id", "version", "backend", "family", "displayName", "languages", "recommendedFor"]
@@ -99,7 +101,7 @@ def load_packs(path=PACKS_FILE):
 
 def default_opener(url):
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    return urllib.request.urlopen(request, timeout=60)
+    return urllib.request.urlopen(request, timeout=300)
 
 
 def digest(path):
@@ -264,7 +266,7 @@ def upload_args(tag):
         "--prerelease",
         "--latest=false",
         "--title", f"Voice models ({tag})",
-        "--notes", "Offline speech-recognition model files for Mika. Not an app release; "
+        "--notes", "Offline speech-recognition model files for Kiri. Not an app release; "
         "the app downloads these by the hashes in its bundled catalog.json.",
     ]
     return argv
@@ -312,13 +314,42 @@ def upload(packs, cache, tag, run=subprocess.run, clobber=False, log=lambda line
         staged = []
         for pack in packs:
             for entry in pack["files"]:
+                src = cached_path(cache, pack, entry).resolve()
                 link = Path(staging) / asset_name(pack["id"], entry["name"])
-                os.symlink(cached_path(cache, pack, entry).resolve(), link)
+                try:
+                    os.symlink(src, link)
+                except OSError:
+                    try:
+                        os.link(src, link)
+                    except OSError:
+                        shutil.copy2(src, link)
                 staged.append(link)
         log(f"upload  {len(staged)} files to {tag}")
         done = run(asset_upload_args(tag, staged, clobber))
         if done.returncode != 0:
             raise RuntimeError("gh release upload failed")
+
+
+def bundle(packs, cache, out_dir, log=lambda line: None):
+    """Export verified cached packs as flat GitHub release assets and offline import ZIPs."""
+    verify_cache(packs, cache)
+    out = Path(out_dir)
+    assets_dir = out / "release-assets"
+    zips_dir = out / "offline-zips"
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    zips_dir.mkdir(parents=True, exist_ok=True)
+    for pack in packs:
+        zip_path = zips_dir / f"{pack['id']}.zip"
+        tmp_zip = zips_dir / f"{pack['id']}.zip.part"
+        with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_STORED) as zf:
+            for entry in pack["files"]:
+                src = cached_path(cache, pack, entry)
+                asset = assets_dir / asset_name(pack["id"], entry["name"])
+                shutil.copy2(src, asset)
+                zf.write(src, arcname=f"{pack['id']}/{entry['name']}")
+        os.replace(tmp_zip, zip_path)
+        log(f"bundled {zip_path.name} ({len(pack['files'])} files)")
+    return assets_dir, zips_dir
 
 
 def main(argv=None):
@@ -340,6 +371,10 @@ def main(argv=None):
     p_upload.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     p_upload.add_argument("--clobber", action="store_true", help="replace assets that already exist")
 
+    p_bundle = sub.add_parser("bundle", help="export release assets and offline-import zip packs")
+    p_bundle.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
+    p_bundle.add_argument("--out", type=Path, default=REPO_ROOT / "app" / "build" / "outputs" / "voice-packs")
+
     args = parser.parse_args(argv)
     log = lambda line: print(line, flush=True)
     try:
@@ -356,6 +391,10 @@ def main(argv=None):
             log(f"wrote {args.out}")
         elif args.command == "upload":
             upload(packs, args.cache, args.tag, clobber=args.clobber, log=log)
+        elif args.command == "bundle":
+            assets_dir, zips_dir = bundle(packs, args.cache, args.out, log=log)
+            log(f"release assets: {assets_dir}")
+            log(f"offline zips:   {zips_dir}")
     # OSError covers what the network and the filesystem raise here — URLError, TimeoutError,
     # and the FileNotFoundError of an unfetched cache — so a refused download or a bad path
     # reads as one error line like every other failure, instead of as a traceback.
